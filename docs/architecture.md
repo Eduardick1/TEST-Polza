@@ -11,7 +11,7 @@
 
 Система решает три задачи:
 
-1. Импортирует 20 JSON-страниц из `/data_pack/` во внутреннее хранилище
+1. Импортирует 20 JSON-страниц из `/data/` во внутреннее хранилище
    PostgreSQL с валидацией, нормализацией, дедупликацией и идемпотентным upsert
    по натуральному ключу компании.
 2. Отображает на Next.js App Router страницу `/companies` с серверной загрузкой,
@@ -169,7 +169,7 @@ namespace Application {
         +String sourceId
         +String sourceRef
         +Integer sourceOrder
-        +Map~String,Unknown~ payload
+        +Unknown payload
     }
 
     class ValidatedCompanyRecord {
@@ -208,14 +208,15 @@ namespace Application {
         +ImportStatus status
         +Instant startedAt
         +Instant? finishedAt
-        +Integer readRows
-        +Integer validRows
+        +Integer read
+        +Integer valid
         +Integer rejectedRows
-        +Integer duplicateRows
-        +Integer uniqueRows
+        +Integer duplicates
+        +Integer unique
         +Integer inserted
         +Integer updated
         +Integer unchanged
+        +List~ValidationIssue~ rejected
         +Map~String,Integer~ issuesByCode
         +recordIssue(issue) void
         +finish(status) void
@@ -243,17 +244,22 @@ namespace Application {
     class CompanySearchSpec {
         +String? search
         +String? canonicalCity
+        +Integer limit
+        +Integer offset
     }
 
     class CompanySearchResult {
         +List~Company~ items
         +Integer total
+        +List~String~ cities
     }
 
     class SearchCompaniesRequest {
         <<request DTO>>
         +String? search
         +String? city
+        +Integer? page
+        +Integer? pageSize
     }
 
     class CompanyDto {
@@ -273,6 +279,7 @@ namespace Application {
         <<response DTO>>
         +List~CompanyDto~ items
         +Integer total
+        +List~String~ cities
     }
 
     class CompanySource {
@@ -293,7 +300,7 @@ namespace Application {
 
     class CompanyRepository {
         <<output port>>
-        +upsertAll(companies) List~UpsertResult~
+        +upsertMany(companies, batchSize) List~UpsertResult~
         +search(spec) CompanySearchResult
     }
 
@@ -383,7 +390,7 @@ namespace Infrastructure_UI {
     class PgCompanyRepository {
         <<repository adapter>>
         -PgPool pool
-        +upsertAll(companies) List~UpsertResult~
+        +upsertMany(companies, batchSize) List~UpsertResult~
         +search(spec) CompanySearchResult
     }
 
@@ -525,7 +532,7 @@ P->>S: records()
 
 loop Для каждого RawRecord в детерминированном порядке
     S-->>P: RawRecord(sourceRef, sourceOrder, payload)
-    P->>REP: readRows++
+    P->>REP: read++
 
     P->>V: validate(rawRecord)
     V-->>P: ValidationResult(record, issues)
@@ -544,12 +551,12 @@ loop Для каждого RawRecord в детерминированном по�
             P->>W: writeRejected(rawRecord, issues)
             P->>REP: rejectedRows++ and recordIssue(issues)
         else Получена валидная Company
-            P->>REP: validRows++ and record WARNINGs
+            P->>REP: valid++ and record WARNINGs
             P->>D: accept(company, sourceOrder)
             D-->>P: NEW or DUPLICATE_REPLACED
 
             alt DUPLICATE_REPLACED
-                P->>REP: duplicateRows++
+                P->>REP: duplicates++
                 Note over D: Последняя валидная запись<br/>в sourceOrder заменяет предыдущую
             end
         end
@@ -558,8 +565,8 @@ end
 
 P->>D: valuesInSourceOrder()
 D-->>P: unique normalized companies
-P->>REP: uniqueRows = companies.length
-P->>R: upsertAll(companies)
+P->>REP: unique = companies.length
+P->>R: upsertMany(companies, 500)
 R->>DB: BEGIN
 
 loop Для каждой уникальной Company
@@ -607,17 +614,23 @@ participant R as CompanyRepository
 participant DB as PostgreSQL
 participant M as CompanyDtoMapper
 
-B->>SC: GET /companies?search=&city=
+B->>SC: GET /companies?search=&city=&page=
 SC->>QM: fromSearchParams(searchParams)
 QM-->>SC: SearchCompaniesRequest
 SC->>UC: execute(request)
 
 UC->>NR: trim search and canonicalCity(city)
-NR-->>UC: CompanySearchSpec
+NR-->>UC: CompanySearchSpec(search, city, limit, offset)
 UC->>R: search(spec)
 
-R->>DB: Parameterized SELECT<br/>name ILIKE escaped pattern<br/>city = canonical value<br/>ORDER BY name, id
-DB-->>R: company rows and total
+par Parameterized data query
+    R->>DB: SELECT rows<br/>ILIKE escaped $1 and city $2<br/>ORDER BY name, id LIMIT $3 OFFSET $4
+and Parameterized count query
+    R->>DB: SELECT count(*)<br/>with the same $1 and $2 filters
+and City filter query
+    R->>DB: SELECT DISTINCT city ORDER BY city
+end
+DB-->>R: company rows, total and cities
 R-->>UC: CompanySearchResult
 
 loop Для каждой Company
@@ -632,4 +645,8 @@ SC-->>B: Server-rendered semantic HTML table
 Поиск — регистронезависимое вхождение в название с экранированием SQL
 wildcard-символов. Фильтр города — точное совпадение канонического значения.
 Запросы параметризованы, сортировка стабильна по `name`, затем `id`.
-Бизнес-логика в браузер не переносится.
+Пагинация преобразуется в `limit`/`offset` внутри use case. Список городов
+получается отдельным `SELECT DISTINCT city ORDER BY city`. Бизнес-логика в
+браузер не переносится: Server Component выполняет поиск и рендер, а
+необязательный клиентский debounce-компонент изменяет только URL. Обычная
+GET-форма остаётся полноценным клиентом use case при выключенном JavaScript.

@@ -13,6 +13,7 @@ const config = [
       "coverage/**",
       "data/**",
       "data_pack/**",
+      "next-env.d.ts",
       "node_modules/**",
       "pnpm-lock.yaml",
     ],

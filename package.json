@@ -19,8 +19,8 @@
     "format:check": "prettier --check .",
     "db:up": "docker compose up -d postgres",
     "db:schema": "tsx scripts/db-schema.ts",
-    "load:json": "tsx scripts/load-json.ts",
-    "load:review": "tsx scripts/load-review.ts"
+    "load:json": "tsx --env-file=.env scripts/load-json.ts",
+    "load:review": "tsx --env-file=.env scripts/load-review.ts"
   },
   "dependencies": {
     "csv-parse": "^7.0.1",

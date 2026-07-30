@@ -10,7 +10,7 @@ import type { Company } from "@/domain/company";
  */
 export interface CompanyRepository {
   /** Atomically upserts normalized, deduplicated companies by natural key. */
-  upsertAll(companies: readonly Company[]): Promise<readonly UpsertResult[]>;
+  upsertMany(companies: readonly Company[], batchSize?: number): Promise<readonly UpsertResult[]>;
 
   /** Returns companies matching normalized search criteria. */
   search(spec: CompanySearchSpec): Promise<CompanySearchResult>;

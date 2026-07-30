@@ -3,5 +3,5 @@ export interface RawRecord {
   readonly sourceId: string;
   readonly sourceRef: string;
   readonly sourceOrder: number;
-  readonly payload: Readonly<Record<string, unknown>>;
+  readonly payload: unknown;
 }
