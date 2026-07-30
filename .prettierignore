@@ -1,0 +1,7 @@
+.next
+coverage
+data
+data_pack
+docs/architecture.md
+node_modules
+pnpm-lock.yaml

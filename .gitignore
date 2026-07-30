@@ -1,0 +1,27 @@
+# Dependencies
+/node_modules/
+/.pnpm-store/
+
+# Next.js
+/.next/
+/out/
+
+# Tests and build artifacts
+/coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Runtime data
+/data/
+/data_pack/
+/data_pack.zip
+/reports/
+
+# Logs
+*.log
+pnpm-debug.log*
