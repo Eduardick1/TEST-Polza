@@ -14,3 +14,31 @@ export interface CompanySearchResult {
   readonly total: number;
   readonly cities: readonly string[];
 }
+
+/** Transport-independent input contract for company search clients. */
+export interface SearchCompaniesRequest {
+  readonly search?: string;
+  readonly city?: string;
+  readonly page?: number;
+  readonly pageSize?: number;
+}
+
+/** Serializable company representation returned to UI and CLI clients. */
+export interface CompanyDto {
+  readonly id: string;
+  readonly name: string;
+  readonly category: string;
+  readonly city: string;
+  readonly address: string;
+  readonly rating: number | null;
+  readonly reviewsCount: number;
+  readonly site: string | null;
+  readonly phone: string | null;
+}
+
+/** Transport-independent response contract for company search clients. */
+export interface SearchCompaniesResponse {
+  readonly items: readonly CompanyDto[];
+  readonly total: number;
+  readonly cities: readonly string[];
+}

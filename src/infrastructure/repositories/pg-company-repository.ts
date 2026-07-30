@@ -10,7 +10,7 @@ interface CompanyRow {
   readonly name: string;
   readonly category: string;
   readonly city: string;
-  readonly address: string;
+  readonly address: string | null;
   readonly rating: string | null;
   readonly reviews_count: number;
   readonly site: string | null;
@@ -21,6 +21,24 @@ interface UpsertResultRow {
   readonly company_id: string;
   readonly status: UpsertStatus;
 }
+
+const SEARCH_ROWS_SQL = `
+  SELECT id, name, category, city, address, rating, reviews_count, site, phone
+  FROM companies
+  WHERE name ILIKE '%' || $1 || '%' ESCAPE '\\'
+    AND ($2::text IS NULL OR city = $2)
+  ORDER BY name, id
+  LIMIT $3 OFFSET $4
+`;
+
+const SEARCH_TOTAL_SQL = `
+  SELECT count(*)::int AS total
+  FROM companies
+  WHERE name ILIKE '%' || $1 || '%' ESCAPE '\\'
+    AND ($2::text IS NULL OR city = $2)
+`;
+
+const SEARCH_CITIES_SQL = "SELECT DISTINCT city FROM companies ORDER BY city";
 
 /** PostgreSQL implementation of the company persistence/search port. */
 export class PgCompanyRepository implements CompanyRepository {
@@ -63,33 +81,11 @@ export class PgCompanyRepository implements CompanyRepository {
     const escapedSearch = escapeLikePattern(spec.search ?? "");
     const filterParameters = [escapedSearch, spec.canonicalCity];
     const rowsParameters = [...filterParameters, spec.limit, spec.offset];
-    const filterSql = `
-      WHERE name ILIKE '%' || $1 || '%' ESCAPE '\\'
-        AND ($2::text IS NULL OR city = $2)
-    `;
 
     const [rowsResult, totalResult, citiesResult] = await Promise.all([
-      this.database.query<CompanyRow>(
-        `
-          SELECT id, name, category, city, address, rating, reviews_count, site, phone
-          FROM companies
-          ${filterSql}
-          ORDER BY name, id
-          LIMIT $3 OFFSET $4
-        `,
-        rowsParameters,
-      ),
-      this.database.query<{ readonly total: number }>(
-        `
-          SELECT count(*)::int AS total
-          FROM companies
-          ${filterSql}
-        `,
-        filterParameters,
-      ),
-      this.database.query<{ readonly city: string }>(
-        "SELECT DISTINCT city FROM companies ORDER BY city",
-      ),
+      this.database.query<CompanyRow>(SEARCH_ROWS_SQL, rowsParameters),
+      this.database.query<{ readonly total: number }>(SEARCH_TOTAL_SQL, filterParameters),
+      this.database.query<{ readonly city: string }>(SEARCH_CITIES_SQL),
     ]);
 
     return {
@@ -210,6 +206,10 @@ async function upsertBatch(
 }
 
 function toCompany(row: CompanyRow): Company {
+  if (row.address === null) {
+    throw new Error(`Company "${row.id}" violates the non-null domain address invariant.`);
+  }
+
   return Company.create({
     id: row.id,
     name: row.name,
