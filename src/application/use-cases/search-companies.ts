@@ -1,4 +1,6 @@
-import type {
+import {
+  DEFAULT_COMPANY_SORT,
+  DEFAULT_SORT_DIRECTION,
   SearchCompaniesRequest,
   SearchCompaniesResponse,
 } from "@/application/models/company-search";
@@ -24,6 +26,8 @@ export class SearchCompaniesUseCase {
     const result = await this.repository.search({
       search: normalizedSearch,
       canonicalCity: normalizedCity,
+      sort: params.sort ?? DEFAULT_COMPANY_SORT,
+      direction: params.direction ?? DEFAULT_SORT_DIRECTION,
       limit: pageSize,
       offset: (page - 1) * pageSize,
     });

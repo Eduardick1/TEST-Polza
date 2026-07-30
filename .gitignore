@@ -17,8 +17,7 @@ next-env.d.ts
 !.env.example
 
 # Runtime data
-/data/
-/data_pack/
+
 /data_pack.zip
 /reports/
 

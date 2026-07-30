@@ -12,7 +12,7 @@ import { CsvSource } from "@/infrastructure/sources/csv-source";
 import { RecordNormalizer } from "@/interface-adapters/record-normalizer";
 import { ZodRecordValidator } from "@/interface-adapters/zod-record-validator";
 
-const file = process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? "data/review.csv";
+const file = process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? "data_pack/review.csv";
 const reportWriter = new FileReportWriter(
   path.resolve("reports", "review-audit"),
   path.resolve("ANOMALIES.md"),

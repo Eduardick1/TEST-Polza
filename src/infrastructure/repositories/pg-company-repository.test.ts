@@ -20,6 +20,8 @@ describe("PgCompanyRepository search", () => {
     await repository.search({
       search: hostile,
       canonicalCity: "Москва",
+      sort: "rating",
+      direction: "desc",
       limit: 25,
       offset: 0,
     });
@@ -28,6 +30,15 @@ describe("PgCompanyRepository search", () => {
       expect(sql).not.toContain(hostile);
     }
 
-    expect(query.mock.calls[0]?.[1]).toEqual([escapeLikePattern(hostile), "Москва", 25, 0]);
+    expect(query.mock.calls[0]?.[1]).toEqual([
+      escapeLikePattern(hostile),
+      "Москва",
+      25,
+      0,
+      "rating",
+      "desc",
+    ]);
+    expect(query.mock.calls[0]?.[0]).toContain("$5::text");
+    expect(query.mock.calls[0]?.[0]).toContain("$6::text");
   });
 });

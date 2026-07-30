@@ -1,4 +1,10 @@
-import type { SearchCompaniesRequest } from "@/application/models/company-search";
+import {
+  COMPANY_SORT_FIELDS,
+  SORT_DIRECTIONS,
+  type CompanySortField,
+  type SearchCompaniesRequest,
+  type SortDirection,
+} from "@/application/models/company-search";
 
 export type SearchParamValue = string | string[] | undefined;
 export type CompanySearchParams = Readonly<Record<string, SearchParamValue>>;
@@ -11,8 +17,18 @@ export class CompanyRequestMapper {
       city: firstValue(params.city),
       page: positiveInteger(firstValue(params.page)),
       pageSize: positiveInteger(firstValue(params.pageSize)),
+      sort: sortField(firstValue(params.sort)),
+      direction: sortDirection(firstValue(params.direction)),
     };
   }
+}
+
+function sortField(value: string | undefined): CompanySortField | undefined {
+  return COMPANY_SORT_FIELDS.find((field) => field === value);
+}
+
+function sortDirection(value: string | undefined): SortDirection | undefined {
+  return SORT_DIRECTIONS.find((direction) => direction === value);
 }
 
 function firstValue(value: SearchParamValue): string | undefined {

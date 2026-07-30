@@ -1,6 +1,12 @@
 import Link from "next/link";
 
-import type { CompanyDto } from "@/application/models/company-search";
+import {
+  DEFAULT_COMPANY_SORT,
+  DEFAULT_SORT_DIRECTION,
+  type CompanyDto,
+  type CompanySortField,
+  type SortDirection,
+} from "@/application/models/company-search";
 import { createSearchCompaniesUseCase } from "@/infrastructure/composition/search-companies";
 import {
   CompanyRequestMapper,
@@ -21,6 +27,8 @@ export default async function CompaniesPage({ searchParams }: CompaniesPageProps
   const params = await searchParams;
   const request = new CompanyRequestMapper().fromSearchParams(params);
   const currentPage = request.page ?? 1;
+  const currentSort = request.sort ?? DEFAULT_COMPANY_SORT;
+  const currentDirection = request.direction ?? DEFAULT_SORT_DIRECTION;
   const useCase = createSearchCompaniesUseCase();
   const result = await useCase.execute({ ...request, pageSize: PAGE_SIZE });
   const totalPages = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
@@ -80,6 +88,8 @@ export default async function CompaniesPage({ searchParams }: CompaniesPageProps
         </div>
 
         <input name="page" type="hidden" value="1" />
+        <input name="sort" type="hidden" value={currentSort} />
+        <input name="direction" type="hidden" value={currentDirection} />
         <button
           className="h-10 self-end rounded-md bg-slate-900 px-5 text-sm font-semibold text-white transition hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2"
           type="submit"
@@ -98,12 +108,47 @@ export default async function CompaniesPage({ searchParams }: CompaniesPageProps
           <table className="min-w-[1150px] w-full border-collapse text-left text-sm">
             <thead className="sticky top-0 z-10 bg-slate-100 text-xs uppercase tracking-wide text-slate-600">
               <tr>
-                <HeaderCell>Название</HeaderCell>
-                <HeaderCell>Категория</HeaderCell>
-                <HeaderCell>Город</HeaderCell>
+                <SortableHeaderCell
+                  city={request.city}
+                  currentDirection={currentDirection}
+                  currentSort={currentSort}
+                  field="name"
+                  label="Название"
+                  search={request.search}
+                />
+                <SortableHeaderCell
+                  city={request.city}
+                  currentDirection={currentDirection}
+                  currentSort={currentSort}
+                  field="category"
+                  label="Категория"
+                  search={request.search}
+                />
+                <SortableHeaderCell
+                  city={request.city}
+                  currentDirection={currentDirection}
+                  currentSort={currentSort}
+                  field="city"
+                  label="Город"
+                  search={request.search}
+                />
                 <HeaderCell>Адрес</HeaderCell>
-                <HeaderCell>Рейтинг</HeaderCell>
-                <HeaderCell>Отзывы</HeaderCell>
+                <SortableHeaderCell
+                  city={request.city}
+                  currentDirection={currentDirection}
+                  currentSort={currentSort}
+                  field="rating"
+                  label="Рейтинг"
+                  search={request.search}
+                />
+                <SortableHeaderCell
+                  city={request.city}
+                  currentDirection={currentDirection}
+                  currentSort={currentSort}
+                  field="reviewsCount"
+                  label="Отзывы"
+                  search={request.search}
+                />
                 <HeaderCell>Сайт</HeaderCell>
                 <HeaderCell>Телефон</HeaderCell>
               </tr>
@@ -120,7 +165,9 @@ export default async function CompaniesPage({ searchParams }: CompaniesPageProps
       <Pagination
         city={request.city}
         currentPage={currentPage}
+        direction={currentDirection}
         search={request.search}
+        sort={currentSort}
         totalPages={totalPages}
       />
     </main>
@@ -128,7 +175,49 @@ export default async function CompaniesPage({ searchParams }: CompaniesPageProps
 }
 
 function HeaderCell({ children }: { readonly children: React.ReactNode }) {
-  return <th className="whitespace-nowrap px-4 py-3 font-semibold">{children}</th>;
+  return (
+    <th className="whitespace-nowrap px-4 py-3 font-semibold" scope="col">
+      {children}
+    </th>
+  );
+}
+
+interface SortableHeaderCellProps {
+  readonly field: CompanySortField;
+  readonly label: string;
+  readonly currentSort: CompanySortField;
+  readonly currentDirection: SortDirection;
+  readonly search?: string;
+  readonly city?: string;
+}
+
+function SortableHeaderCell({
+  field,
+  label,
+  currentSort,
+  currentDirection,
+  search,
+  city,
+}: SortableHeaderCellProps) {
+  const isActive = currentSort === field;
+  const nextDirection: SortDirection = isActive && currentDirection === "asc" ? "desc" : "asc";
+  const ariaSort = isActive ? (currentDirection === "asc" ? "ascending" : "descending") : "none";
+  const indicator = isActive ? (currentDirection === "asc" ? "↑" : "↓") : "↕";
+
+  return (
+    <th aria-sort={ariaSort} className="whitespace-nowrap font-semibold" scope="col">
+      <Link
+        aria-label={`${label}: сортировать по ${nextDirection === "asc" ? "возрастанию" : "убыванию"}`}
+        className="flex w-full items-center gap-1.5 px-4 py-3 transition hover:bg-slate-200 hover:text-slate-950 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-slate-400"
+        href={sortHref(field, nextDirection, search, city)}
+      >
+        <span>{label}</span>
+        <span aria-hidden="true" className={isActive ? "text-slate-950" : "text-slate-400"}>
+          {indicator}
+        </span>
+      </Link>
+    </th>
+  );
 }
 
 function CompanyRow({ company }: { readonly company: CompanyDto }) {
@@ -164,9 +253,11 @@ interface PaginationProps {
   readonly totalPages: number;
   readonly search?: string;
   readonly city?: string;
+  readonly sort: CompanySortField;
+  readonly direction: SortDirection;
 }
 
-function Pagination({ currentPage, totalPages, search, city }: PaginationProps) {
+function Pagination({ currentPage, totalPages, search, city, sort, direction }: PaginationProps) {
   if (totalPages <= 1) {
     return null;
   }
@@ -179,7 +270,7 @@ function Pagination({ currentPage, totalPages, search, city }: PaginationProps) 
       {currentPage > 1 ? (
         <Link
           className="rounded-md border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50"
-          href={pageHref(currentPage - 1, search, city)}
+          href={pageHref(currentPage - 1, search, city, sort, direction)}
         >
           ← Назад
         </Link>
@@ -192,7 +283,7 @@ function Pagination({ currentPage, totalPages, search, city }: PaginationProps) 
       {currentPage < totalPages ? (
         <Link
           className="rounded-md border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50"
-          href={pageHref(currentPage + 1, search, city)}
+          href={pageHref(currentPage + 1, search, city, sort, direction)}
         >
           Вперёд →
         </Link>
@@ -203,7 +294,13 @@ function Pagination({ currentPage, totalPages, search, city }: PaginationProps) 
   );
 }
 
-function pageHref(page: number, search?: string, city?: string): string {
+function pageHref(
+  page: number,
+  search: string | undefined,
+  city: string | undefined,
+  sort: CompanySortField,
+  direction: SortDirection,
+): string {
   const params = new URLSearchParams();
 
   if (search) {
@@ -215,6 +312,29 @@ function pageHref(page: number, search?: string, city?: string): string {
   }
 
   params.set("page", String(page));
+  params.set("sort", sort);
+  params.set("direction", direction);
+  return `/companies?${params.toString()}`;
+}
+
+function sortHref(
+  sort: CompanySortField,
+  direction: SortDirection,
+  search?: string,
+  city?: string,
+): string {
+  const params = new URLSearchParams();
+
+  if (search) {
+    params.set("search", search);
+  }
+
+  if (city) {
+    params.set("city", city);
+  }
+
+  params.set("sort", sort);
+  params.set("direction", direction);
   return `/companies?${params.toString()}`;
 }
 

@@ -41,6 +41,8 @@ describe("SearchCompaniesUseCase", () => {
     expect(search).toHaveBeenCalledWith({
       search: "Компания",
       canonicalCity: "Санкт-Петербург",
+      sort: "name",
+      direction: "asc",
       limit: 25,
       offset: 50,
     });
@@ -49,5 +51,27 @@ describe("SearchCompaniesUseCase", () => {
       cities: ["Москва", "Санкт-Петербург"],
       items: [{ id: "c_000001", rating: 4.5, reviewsCount: 10 }],
     });
+  });
+
+  it("passes an allowed sort field and direction to the repository", async () => {
+    const search = vi.fn<CompanyRepository["search"]>(async () => ({
+      items: [],
+      total: 0,
+      cities: [],
+    }));
+    const repository: CompanyRepository = {
+      upsertMany: vi.fn<CompanyRepository["upsertMany"]>(),
+      search,
+    };
+    const useCase = new SearchCompaniesUseCase(repository, new CompanyDtoMapper());
+
+    await useCase.execute({ sort: "rating", direction: "desc" });
+
+    expect(search).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sort: "rating",
+        direction: "desc",
+      }),
+    );
   });
 });

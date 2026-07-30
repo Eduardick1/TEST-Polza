@@ -11,7 +11,7 @@
 
 Система решает три задачи:
 
-1. Импортирует 20 JSON-страниц из `/data/` во внутреннее хранилище
+1. Импортирует 20 JSON-страниц из `/data_pack/` во внутреннее хранилище
    PostgreSQL с валидацией, нормализацией, дедупликацией и идемпотентным upsert
    по натуральному ключу компании.
 2. Отображает на Next.js App Router страницу `/companies` с серверной загрузкой,
@@ -238,8 +238,25 @@ namespace Application {
     class CompanySearchSpec {
         +String? search
         +String? canonicalCity
+        +CompanySortField sort
+        +SortDirection direction
         +Integer limit
         +Integer offset
+    }
+
+    class CompanySortField {
+        <<enumeration>>
+        name
+        category
+        city
+        rating
+        reviewsCount
+    }
+
+    class SortDirection {
+        <<enumeration>>
+        asc
+        desc
     }
 
     class CompanySearchResult {
@@ -254,6 +271,8 @@ namespace Application {
         +String? city
         +Integer? page
         +Integer? pageSize
+        +CompanySortField? sort
+        +SortDirection? direction
     }
 
     class CompanyDto {
@@ -432,6 +451,8 @@ RejectedRecord "1" *-- "1..*" ValidationIssue
 ImportReport --> ImportStatus
 ImportReport ..> ValidationIssue : summarizes
 UpsertResult --> UpsertStatus
+CompanySearchSpec --> CompanySortField
+CompanySearchSpec --> SortDirection
 CompanySearchResult "1" o-- "0..*" Company
 SearchCompaniesResponse "1" o-- "0..*" CompanyDto
 CompanyDeduplicator --> DeduplicationStatus
@@ -608,7 +629,7 @@ participant R as CompanyRepository
 participant DB as PostgreSQL
 participant M as CompanyDtoMapper
 
-B->>SC: GET /companies?search=&city=&page=
+B->>SC: GET /companies?search=&city=&page=&sort=&direction=
 SC->>QM: fromSearchParams(searchParams)
 QM-->>SC: SearchCompaniesRequest
 SC->>UC: execute(request)
@@ -618,7 +639,7 @@ NR-->>UC: CompanySearchSpec(search, city, limit, offset)
 UC->>R: search(spec)
 
 par Parameterized data query
-    R->>DB: SELECT rows<br/>ILIKE escaped $1 and city $2<br/>ORDER BY name, id LIMIT $3 OFFSET $4
+    R->>DB: SELECT rows<br/>ILIKE escaped $1 and city $2<br/>ORDER BY allowlisted $5/$6, name, id<br/>LIMIT $3 OFFSET $4
 and Parameterized count query
     R->>DB: SELECT count(*)<br/>with the same $1 and $2 filters
 and City filter query
@@ -638,9 +659,16 @@ SC-->>B: Server-rendered semantic HTML table
 
 Поиск — регистронезависимое вхождение в название с экранированием SQL
 wildcard-символов. Фильтр города — точное совпадение канонического значения.
-Запросы параметризованы, сортировка стабильна по `name`, затем `id`.
+Запросы параметризованы. Сортировка разрешена только по закрытому набору
+`name | category | city | rating | reviewsCount` и направлениям `asc | desc`;
+значения передаются SQL-параметрами и выбирают статические `CASE`-ветки, поэтому
+пользовательский ввод не становится SQL-идентификатором. При равенстве основного
+поля порядок стабилизируется по `name`, затем `id`; `NULL`-рейтинги всегда идут
+после числовых значений.
 Пагинация преобразуется в `limit`/`offset` внутри use case. Список городов
 получается отдельным `SELECT DISTINCT city ORDER BY city`. Бизнес-логика в
 браузер не переносится: Server Component выполняет поиск и рендер, а
 необязательный клиентский debounce-компонент изменяет только URL. Обычная
-GET-форма остаётся полноценным клиентом use case при выключенном JavaScript.
+GET-форма и ссылки в заголовках таблицы остаются полноценными клиентами use case
+при выключенном JavaScript. Сортировка хранится в URL и при её смене пагинация
+сбрасывается на первую страницу.

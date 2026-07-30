@@ -27,7 +27,19 @@ const SEARCH_ROWS_SQL = `
   FROM companies
   WHERE name ILIKE '%' || $1 || '%' ESCAPE '\\'
     AND ($2::text IS NULL OR city = $2)
-  ORDER BY name, id
+  ORDER BY
+    CASE WHEN $5::text = 'name' AND $6::text = 'asc' THEN name END ASC,
+    CASE WHEN $5::text = 'name' AND $6::text = 'desc' THEN name END DESC,
+    CASE WHEN $5::text = 'category' AND $6::text = 'asc' THEN category END ASC,
+    CASE WHEN $5::text = 'category' AND $6::text = 'desc' THEN category END DESC,
+    CASE WHEN $5::text = 'city' AND $6::text = 'asc' THEN city END ASC,
+    CASE WHEN $5::text = 'city' AND $6::text = 'desc' THEN city END DESC,
+    CASE WHEN $5::text = 'rating' AND $6::text = 'asc' THEN rating END ASC NULLS LAST,
+    CASE WHEN $5::text = 'rating' AND $6::text = 'desc' THEN rating END DESC NULLS LAST,
+    CASE WHEN $5::text = 'reviewsCount' AND $6::text = 'asc' THEN reviews_count END ASC,
+    CASE WHEN $5::text = 'reviewsCount' AND $6::text = 'desc' THEN reviews_count END DESC,
+    name ASC,
+    id ASC
   LIMIT $3 OFFSET $4
 `;
 
@@ -80,7 +92,13 @@ export class PgCompanyRepository implements CompanyRepository {
   async search(spec: CompanySearchSpec): Promise<CompanySearchResult> {
     const escapedSearch = escapeLikePattern(spec.search ?? "");
     const filterParameters = [escapedSearch, spec.canonicalCity];
-    const rowsParameters = [...filterParameters, spec.limit, spec.offset];
+    const rowsParameters = [
+      ...filterParameters,
+      spec.limit,
+      spec.offset,
+      spec.sort,
+      spec.direction,
+    ];
 
     const [rowsResult, totalResult, citiesResult] = await Promise.all([
       this.database.query<CompanyRow>(SEARCH_ROWS_SQL, rowsParameters),

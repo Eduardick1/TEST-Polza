@@ -11,7 +11,7 @@ const config = [
     ignores: [
       ".next/**",
       "coverage/**",
-      "data/**",
+      "data_pack/**",
       "data_pack/**",
       "next-env.d.ts",
       "node_modules/**",
