@@ -3,10 +3,10 @@ import { z } from "zod";
 export const RawCompanySchema = z
   .object({
     id: z.string().regex(/^c_\d{6}$/),
-    name: z.string(),
-    category: z.string(),
-    city: z.string(),
-    address: z.string(),
+    name: z.string().min(1),
+    category: z.string().min(1),
+    city: z.string().min(1),
+    address: z.string().min(1),
     rating: z.number().finite().nullable(),
     reviews_count: z.number().int(),
     site: z.string().nullable(),
