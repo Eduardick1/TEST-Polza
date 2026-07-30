@@ -24,7 +24,7 @@ const pipeline = new CompanyIngestionPipeline(
   repository,
   reportWriter,
 );
-const useCase = new ImportCompaniesUseCase(pipeline);
+const useCase = new ImportCompaniesUseCase(pipeline, reportWriter);
 
 try {
   const report = await useCase.execute(source);

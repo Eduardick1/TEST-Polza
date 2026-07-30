@@ -121,14 +121,14 @@ namespace Domain {
     class Rating {
         <<value object>>
         -Number value
-        +of(value) Rating
+        +create(value) Rating
         +value() Number
     }
 
     class ReviewsCount {
         <<value object>>
         -Integer value
-        +of(value) ReviewsCount
+        +create(value) ReviewsCount
         +value() Integer
     }
 
@@ -138,8 +138,6 @@ namespace Domain {
         +requiredText(value, field) String
         +emptyToNull(value) String?
         +canonicalCity(value) NormalizedCity
-        +normalizeUrl(value) URL?
-        +normalizePhone(value) String?
     }
 
     class NormalizedCity {
@@ -188,13 +186,11 @@ namespace Application {
     class ValidationResult {
         +ValidatedCompanyRecord? record
         +List~ValidationIssue~ issues
-        +hasErrors() Boolean
     }
 
     class NormalizationResult {
         +Company? company
         +List~ValidationIssue~ issues
-        +hasErrors() Boolean
     }
 
     class RejectedRecord {
@@ -218,8 +214,6 @@ namespace Application {
         +Integer unchanged
         +List~ValidationIssue~ rejected
         +Map~String,Integer~ issuesByCode
-        +recordIssue(issue) void
-        +finish(status) void
     }
 
     class ImportStatus {
@@ -415,7 +409,7 @@ namespace Infrastructure_UI {
 
     class ImportCompaniesCli {
         <<CLI client>>
-        +run(dataPackPath) ExitCode
+        +run(dataDirectory) ExitCode
     }
 
     class AuditCsvCli {

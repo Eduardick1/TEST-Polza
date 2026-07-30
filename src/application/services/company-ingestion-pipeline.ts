@@ -97,7 +97,6 @@ export class CompanyIngestionPipeline {
         issuesByCode,
       });
 
-      await this.reportWriter.writeReport(report);
       return report;
     } catch (cause) {
       const report = createReport({
@@ -116,7 +115,6 @@ export class CompanyIngestionPipeline {
         issuesByCode,
       });
 
-      await this.reportWriter.writeReport(report);
       throw new ImportFailedError(report, { cause });
     }
   }

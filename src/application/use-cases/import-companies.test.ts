@@ -27,7 +27,7 @@ describe("ImportCompaniesUseCase", () => {
       repository,
       writer,
     );
-    const useCase = new ImportCompaniesUseCase(pipeline);
+    const useCase = new ImportCompaniesUseCase(pipeline, writer);
     const report = await useCase.execute(new FakeSource());
 
     expect(report).toMatchObject({
